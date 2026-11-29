@@ -165,4 +165,4 @@ jobs:
       # variable (it is not available in the `env:` expression context), so hand it to
       # cargo-ndk as ANDROID_NDK_HOME from inside the step.
       - name: cargo check
-        run: ANDROID_NDK_HOME="$ANDROID_NDK_ROOT" cargo ndk -t arm64-v8a check -p nexus-agent -p nexus-migrate
+        run: ANDROID_NDK_HOME="$ANDROID_NDK_ROOT" cargo ndk -t arm64-v8a check -p nexus-agent -p nexus-migrate -p nexus-android-browser

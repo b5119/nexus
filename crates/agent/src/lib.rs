@@ -6,3 +6,5 @@ pub mod discovery;
 pub mod host;
 pub mod pair_link;
 pub mod pairing;
+pub mod storage;
+pub mod storage_host;

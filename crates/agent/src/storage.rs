@@ -1,59 +1,78 @@
-/// Storage trait abstracting file operations for the Nexus device mesh.
-/// 
-/// Implementations:
-///   - `StorageHost` — backed by `FileServiceImpl` (the native host agent)
-///   - `StorageAndroid` — via JNI bridge (`crates/android-browser`), serving through SAF
-///   
-/// The signatures mirror the `nexus.fs.v1.FileService` gRPC service but use
-/// simple Rust types so they can be called from any context — the host binary,
-/// the Android bridge, or test suites.
+//! Transport-independent view of the host's file operations (ADR 0017).
+//!
+//! The signatures mirror the `nexus.fs.v1.FileService` gRPC service but use
+//! plain Rust types, so they can be called from the host binary, from tests, or
+//! from a future Android host.
+//!
+//! Implementations:
+//!   - [`crate::storage_host::StorageHost`]: a local directory, backed by
+//!     `FileServiceImpl`.
+//!   - An Android (Storage Access Framework) implementation is not written yet.
+
+use std::future::Future;
+
+use anyhow::Result;
+pub use nexus_common::VectorClock;
+
+/// File operations a Nexus host offers. Paths are relative to the served root.
+///
+/// Mutations carry the writer's vector clock for the path, already incremented
+/// for this operation (ADR 0005).
 pub trait Storage: Send + Sync {
-    /// List children of `path` on the host.
-    async fn list_dir(&self, path: &str) -> anyhow::Result<Vec<FileEntry>>;
+    /// Lists the children of the directory at `path`.
+    fn list_dir(&self, path: &str) -> impl Future<Output = Result<Vec<FileEntry>>> + Send;
 
-    /// Stat `path` on the host. Returns `FileEntry` + found-flag.
-    async fn stat(&self, path: &str) -> anyhow::Result<FileEntry>;
+    /// Returns the entry at `path` and its clock, or `None` if it does not exist.
+    fn stat(
+        &self,
+        path: &str,
+    ) -> impl Future<Output = Result<Option<(FileEntry, VectorClock)>>> + Send;
 
-    /// Read `length` bytes at `offset` from `path`.
-    async fn read_file(&self, path: &str, offset: u64, length: u64) -> anyhow::Result<Vec<u8>>;
+    /// Reads up to `length` bytes at `offset`; shorter only at end of file.
+    fn read_file(
+        &self,
+        path: &str,
+        offset: u64,
+        length: u64,
+    ) -> impl Future<Output = Result<Vec<u8>>> + Send;
 
-    /// Write `data` to `path`, carrying the writer's vector clock.
-    async fn write_file(
+    /// Replaces the contents of the file at `path`.
+    fn write_file(
         &self,
         path: &str,
         data: &[u8],
-        clock: &std::collections::HashMap<String, u64>,
+        clock: &VectorClock,
         writer_device_id: &str,
-    ) -> anyhow::Result<WriteResult>;
+    ) -> impl Future<Output = Result<Outcome<WriteResult>>> + Send;
 
-    /// Create a directory at `path`.
-    async fn mkdir_file(
+    /// Creates a directory at `path`.
+    fn mkdir_file(
         &self,
         path: &str,
-        clock: &std::collections::HashMap<String, u64>,
+        clock: &VectorClock,
         writer_device_id: &str,
-    ) -> anyhow::Result<MkdirResult>;
+    ) -> impl Future<Output = Result<Outcome<MkdirResult>>> + Send;
 
-    /// Delete `path`.
-    async fn delete_file(
+    /// Deletes the file at `path`.
+    fn delete_file(
         &self,
         path: &str,
-        clock: &std::collections::HashMap<String, u64>,
+        clock: &VectorClock,
         writer_device_id: &str,
-    ) -> anyhow::Result<DeleteResult>;
+    ) -> impl Future<Output = Result<Outcome<DeleteResult>>> + Send;
 
-    /// Rename `old_path` to `new_path`.
-    async fn rename_file(
+    /// Renames `old_path` to `new_path`; `clock` is the clock for `old_path`.
+    fn rename_file(
         &self,
         old_path: &str,
         new_path: &str,
-        clock: &std::collections::HashMap<String, u64>,
+        clock: &VectorClock,
         writer_device_id: &str,
-    ) -> anyhow::Result<RenameResult>;
+    ) -> impl Future<Output = Result<Outcome<RenameResult>>> + Send;
 }
 
-/// File entry returned by list_dir / stat.
-#[derive(Clone, Debug)]
+/// File entry returned by `list_dir` / `stat`.
+#[derive(Clone, Debug, PartialEq)]
 pub struct FileEntry {
     pub name: String,
     pub is_dir: bool,
@@ -61,21 +80,31 @@ pub struct FileEntry {
     pub modified_unix: i64,
 }
 
-/// Result variants for file operations.
-#[derive(Clone, Debug, PartialEq)]
+/// What a mutating operation did.
+#[derive(Clone, Debug)]
+pub struct Outcome<R> {
+    pub result: R,
+    /// The host's authoritative clock after the operation.
+    pub clock: VectorClock,
+    /// Relative path of the preserved conflict copy, if one was made.
+    pub conflict_path: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum WriteResult {
     Applied,
     Stale,
     Conflict,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum MkdirResult {
     Applied,
+    Stale,
     Conflict,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum DeleteResult {
     Deleted,
     Stale,
@@ -83,16 +112,10 @@ pub enum DeleteResult {
     NotFound,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum RenameResult {
     Renamed,
     Stale,
     Conflict,
     NotFound,
-}
-
-/// A vector clock: device-id -> counter.
-#[derive(Clone, Debug, Default)]
-pub struct VectorClock {
-    pub counters: std::collections::HashMap<String, u64>,
 }

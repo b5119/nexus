@@ -142,6 +142,20 @@ pub struct FileServiceImpl {
 }
 
 impl FileServiceImpl {
+    /// Opens a file service over `root`, keeping its clock and tombstone
+    /// stores in `state_dir`. Does not start garbage collection; `run` does.
+    // Called through the library (`storage_host`); the binary compiles this
+    // module separately and does not use it.
+    #[allow(dead_code)]
+    pub fn open(root: &Path, state_dir: &Path) -> std::io::Result<Self> {
+        Ok(Self {
+            root: root.canonicalize()?,
+            clocks: Arc::new(ClockStore::open(state_dir.join("clocks.json"))?),
+            tombstones: Arc::new(TombstoneStore::open(state_dir.join("tombstones.json"))?),
+            write_lock: Arc::new(tokio::sync::Mutex::new(())),
+        })
+    }
+
     /// Normalizes a client path to the relative key used in the clock store
     /// (leading slashes trimmed; "/" maps to "").
     fn clock_key(requested: &str) -> String {

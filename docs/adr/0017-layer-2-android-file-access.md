@@ -58,6 +58,13 @@ nor the app's package (`com.vectorzero.nexus`), and no Kotlin side existed.
   should keep them consistent.
 - Naming: the provider is `NexusDocumentsProvider` (not "Mocument").
 
+## Update
+
+The `Storage` trait now exists (`crates/agent/src/storage.rs`), implemented for the
+local filesystem by `StorageHost`. `crates/android-browser` was re-added as a JNI
+skeleton whose exports all return "not implemented"; it is a workspace member so CI
+compiles it. The choice between a Kotlin service and a Rust bridge is still open.
+
 ## Alternatives considered
 
 - **Finish the Rust JNI bridge.** Rejected for A: it adds a native layer between two
