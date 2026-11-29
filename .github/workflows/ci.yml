@@ -21,7 +21,8 @@ permissions:
 jobs:
   build-and-test:
     name: build & test (linux)
-    runs-on: ubuntu-latest
+    # Pinned: newer runner images have no libpostproc-dev (dropped in FFmpeg 8).
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
@@ -59,7 +60,7 @@ jobs:
 
   build-and-test-ffmpeg:
     name: build & test (ffmpeg feature)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       CARGO_BUILD_JOBS: 1
       RUSTFLAGS: "-C codegen-units=1"
@@ -102,7 +103,7 @@ jobs:
 
   lint:
     name: fmt & clippy
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
