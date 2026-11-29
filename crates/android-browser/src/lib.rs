@@ -1,122 +1,100 @@
-//! Nexus Android Browser - JNI bridge for Android document provider.
-//! 
-//! This crate provides JNI bindings that implement the `Storage` trait from
-//! `crates/agent` via Android's Storage Access Framework (SAF).
-//! 
-//! Enables Feature B: a Linux laptop can FUSE-mount a phone's storage by
-//! using the phone as a host, with the agent running on the phone and this
-//! crate providing the JNI exports.
+//! Nexus Android Browser: skeleton of the JNI bridge for Layer 2, feature B
+//! (a Linux laptop mounting a phone's storage).
 //!
-//! ## Architecture
-//! 1. **JNI Layer**: `#[no_mangle]` functions called from Java via JNI.
-//! 2. **FileService Adapter**: Wraps `FileServiceImpl` methods to present them
-//!    through Android's DocumentFile interfaces.
-//! 3. **Android Manifest**: Registers the document provider with the configured
-//!    authority.
+//! **Not implemented yet.** Every export returns [`NOT_IMPLEMENTED`] (or null),
+//! so a caller can never mistake the skeleton for a successful operation. No
+//! Kotlin class calls these yet.
 //!
-//! ## Safety
-//! - JNI calls must only happen on the thread they were attached to.
-//! - All errors are converted to `tonic::Status` for gRPC compatibility.
-//! - The module is `#[cfg(target_os = "android")]`, so it does not compile on Linux.
+//! Planned shape: an implementation of `nexus_agent::storage::Storage` over
+//! Android's Storage Access Framework, exposed to a Kotlin class
+//! `com.vectorzero.nexus.documents.StorageBridge`. See ADR 0017.
 
-#![cfg_attr(target_os = "android", allow(unused_imports))]
+use std::ffi::{c_char, c_int, c_void};
 
-use std::os::raw::c_void;
-use std::collections::HashMap;
+/// Returned by every export until the bridge is implemented.
+pub const NOT_IMPLEMENTED: c_int = -1;
 
-/// The document provider authority string, matched against the Android
-/// manifest declaration. This should be kept in sync with the
-/// `android.documentFileProvider` meta-data in `AndroidManifest.xml`.
-pub const DOCUMENT_PROVIDER_AUTHORITY: &str = "com.nexus.agent.document";
-
-/// Initialize the document provider JNI bridge.
-///
-/// Called from the Android `onCreate()` of the document provider activity.
-/// In a full implementation, this would create the `StorageAndroid` backed by
-/// the agent's `FileServiceAdapter` and register the document provider
-/// authority with the Android framework.
+/// Initialize the bridge.
 #[no_mangle]
-pub extern "system" fn Java_com_nexus_android_browser_MocumentProvider_init(
+pub extern "system" fn Java_com_vectorzero_nexus_documents_StorageBridge_init(
     _env: *mut c_void,
     _thiz: *mut c_void,
 ) -> c_int {
-    // Placeholder: In a full implementation, the StorageAndroid would be created here.
-    // The Java-side MocumentProvider would then be ready to serve documents.
-    0
+    NOT_IMPLEMENTED
 }
 
 /// List documents available through the provider.
 ///
 /// Corresponds to the Android `onGetChildDocuments()` callback.
 #[no_mangle]
-pub extern "system" fn Java_com_nexus_android_browser_MocumentProvider_listDocuments(
+pub extern "system" fn Java_com_vectorzero_nexus_documents_StorageBridge_listDocuments(
     _env: *mut c_void,
     _thiz: *mut c_void,
 ) -> c_int {
-    0
+    NOT_IMPLEMENTED
 }
 
 /// Create a directory at `path`, carrying the creator's vector clock.
 #[no_mangle]
-pub extern "system" fn Java_com_nexus_android_browser_MocumentProvider_mkdirFile(
+pub extern "system" fn Java_com_vectorzero_nexus_documents_StorageBridge_mkdirFile(
     _env: *mut c_void,
     _thiz: *mut c_void,
-    _path: *const std::os::raw::c_char,
+    _path: *const c_char,
     _clock: *const u8,
     _clock_len: usize,
-    _writer_device_id: *const std::os::raw::c_char,
+    _writer_device_id: *const c_char,
 ) -> c_int {
-    0
+    NOT_IMPLEMENTED
 }
 
 /// Delete `path`, carrying the deleter's vector clock.
 #[no_mangle]
-pub extern "system" fn Java_com_nexus_android_browser_MocumentProvider_deleteFile(
+pub extern "system" fn Java_com_vectorzero_nexus_documents_StorageBridge_deleteFile(
     _env: *mut c_void,
     _thiz: *mut c_void,
-    _path: *const std::os::raw::c_char,
+    _path: *const c_char,
     _clock: *const u8,
     _clock_len: usize,
-    _writer_device_id: *const std::os::raw::c_char,
+    _writer_device_id: *const c_char,
 ) -> c_int {
-    0
+    NOT_IMPLEMENTED
 }
 
 /// Write `data` to `path`, carrying the writer's vector clock.
 #[no_mangle]
-pub extern "system" fn Java_com_nexus_android_browser_MocumentProvider_writeFile(
+pub extern "system" fn Java_com_vectorzero_nexus_documents_StorageBridge_writeFile(
     _env: *mut c_void,
     _thiz: *mut c_void,
-    _path: *const std::os::raw::c_char,
+    _path: *const c_char,
     _data: *const u8,
     _data_len: usize,
     _clock: *const u8,
     _clock_len: usize,
-    _writer_device_id: *const std::os::raw::c_char,
+    _writer_device_id: *const c_char,
 ) -> c_int {
-    0
+    NOT_IMPLEMENTED
 }
 
 /// Rename `old_path` to `new_path`, carrying the writer's clock.
 #[no_mangle]
-pub extern "system" fn Java_com_nexus_android_browser_MocumentProvider_renameFile(
+pub extern "system" fn Java_com_vectorzero_nexus_documents_StorageBridge_renameFile(
     _env: *mut c_void,
     _thiz: *mut c_void,
-    _old_path: *const std::os::raw::c_char,
-    _new_path: *const std::os::raw::c_char,
+    _old_path: *const c_char,
+    _new_path: *const c_char,
     _clock: *const u8,
     _clock_len: usize,
-    _writer_device_id: *const std::os::raw::c_char,
+    _writer_device_id: *const c_char,
 ) -> c_int {
-    0
+    NOT_IMPLEMENTED
 }
 
 /// Read `length` bytes at `offset` from `path`.
 #[no_mangle]
-pub extern "system" fn Java_com_nexus_android_browser_MocumentProvider_readFile(
+pub extern "system" fn Java_com_vectorzero_nexus_documents_StorageBridge_readFile(
     _env: *mut c_void,
     _thiz: *mut c_void,
-    _path: *const std::os::raw::c_char,
+    _path: *const c_char,
     _offset: u64,
     _length: u64,
 ) -> *const u8 {
@@ -125,10 +103,10 @@ pub extern "system" fn Java_com_nexus_android_browser_MocumentProvider_readFile(
 
 /// Get the size of a file at `path`.
 #[no_mangle]
-pub extern "system" fn Java_com_nexus_android_browser_MocumentProvider_statFile(
+pub extern "system" fn Java_com_vectorzero_nexus_documents_StorageBridge_statFile(
     _env: *mut c_void,
     _thiz: *mut c_void,
-    _path: *const std::os::raw::c_char,
+    _path: *const c_char,
 ) -> c_int {
-    0
+    NOT_IMPLEMENTED
 }
